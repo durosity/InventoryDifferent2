@@ -341,6 +341,39 @@ export async function createApp(prismaOverride?: PrismaClient) {
         res.json({ path: imagePath });
     });
 
+    // Document (PDF manual) upload for a device
+    const documentStorage = multer.diskStorage({
+        destination: (req, _file, cb) => {
+            const deviceId = req.query.deviceId as string;
+            const uploadDir = path.join('/app/uploads/devices', deviceId, 'documents');
+            fs.mkdirSync(uploadDir, { recursive: true });
+            cb(null, uploadDir);
+        },
+        filename: (_req, file, cb) => {
+            cb(null, `${uuidv4()}.pdf`);
+        },
+    });
+    const pdfOnlyFilter = (req: express.Request, file: Express.Multer.File, cb: multer.FileFilterCallback) => {
+        if (file.mimetype === 'application/pdf') cb(null, true);
+        else cb(new Error('Invalid file type. Only PDF is allowed.'));
+    };
+    const documentUpload = multer({ storage: documentStorage, fileFilter: pdfOnlyFilter, limits: { fileSize: 100 * 1024 * 1024 } });
+
+    app.post('/upload/document', requireAuth, documentUpload.single('document'), (req, res) => {
+        if (!req.file) {
+            return res.status(400).json({ error: 'No file uploaded' });
+        }
+        const deviceId = req.query.deviceId as string;
+        if (!deviceId) {
+            fs.unlinkSync(req.file.path);
+            return res.status(400).json({ error: 'deviceId query parameter is required' });
+        }
+        res.json({
+            path: `/uploads/devices/${deviceId}/documents/${req.file.filename}`,
+            originalFilename: req.file.originalname,
+        });
+    });
+
     // Exhibition logo upload
     const exhibitionLogoStorage = multer.diskStorage({
         destination: (_req, _file, cb) => {

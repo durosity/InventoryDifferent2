@@ -59,8 +59,12 @@ const GET_DEVICE = gql`
       downloadUrl
       localPath
       hasOriginalManuals
+      language
+      edition
+      hasOriginalMedia
       storageEntries { id value sortOrder }
       osEntries { id value sortOrder }
+      documents { id path originalFilename label }
       category {
         id
         name

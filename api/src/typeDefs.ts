@@ -117,6 +117,9 @@ export const typeDefs = gql`
     downloadUrl: String
     localPath: String
     hasOriginalManuals: Boolean!
+    language: String
+    edition: String
+    hasOriginalMedia: Boolean!
 
     externalUrl: String
 
@@ -130,6 +133,7 @@ export const typeDefs = gql`
     customFieldValues: [CustomFieldValue!]!
     accessories: [DeviceAccessory!]!
     links: [DeviceLink!]!
+    documents: [Document!]!
     storageEntries: [DeviceStorage!]!
     osEntries: [DeviceOS!]!
     relationsFrom: [DeviceRelationship!]!
@@ -173,6 +177,15 @@ export const typeDefs = gql`
     label: String!
     url: String!
     createdAt: String!
+  }
+
+  type Document {
+    id: Int!
+    deviceId: Int!
+    path: String!
+    originalFilename: String
+    label: String
+    uploadedAt: String!
   }
 
   type Category {
@@ -826,6 +839,9 @@ export const typeDefs = gql`
     downloadUrl: String
     localPath: String
     hasOriginalManuals: Boolean
+    language: String
+    edition: String
+    hasOriginalMedia: Boolean
   }
 
   input DeviceUpdateInput {
@@ -887,6 +903,9 @@ export const typeDefs = gql`
     downloadUrl: String
     localPath: String
     hasOriginalManuals: Boolean
+    language: String
+    edition: String
+    hasOriginalMedia: Boolean
   }
 
   input ImageCreateInput {
@@ -1060,6 +1079,8 @@ export const typeDefs = gql`
     removeDeviceAccessory(id: Int!): Boolean!
     addDeviceLink(deviceId: Int!, label: String!, url: String!): DeviceLink!
     removeDeviceLink(id: Int!): Boolean!
+    addDeviceDocument(deviceId: Int!, path: String!, originalFilename: String, label: String): Document!
+    removeDeviceDocument(id: Int!): Boolean!
     addDeviceRelationship(fromDeviceId: Int!, toDeviceId: Int!, type: String!): Device!
     removeDeviceRelationship(id: Int!): Boolean!
     setSystemSetting(key: String!, value: String!): Boolean!

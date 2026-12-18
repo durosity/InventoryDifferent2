@@ -80,6 +80,7 @@ const DEVICE_INCLUDE = {
     customFieldValues: { include: { customField: true } },
     accessories: true,
     links: true,
+    documents: true,
     storageEntries: { orderBy: { sortOrder: 'asc' as const } },
     osEntries: { orderBy: { sortOrder: 'asc' as const } },
     relationsFrom: { include: { toDevice: { include: { images: true } } } },
@@ -2119,6 +2120,29 @@ export const resolvers = {
         removeDeviceLink: async (_parent: any, args: { id: number }, context: Context) => {
             requireAuth(context);
             await context.prisma.deviceLink.delete({ where: { id: args.id } });
+            return true;
+        },
+
+        addDeviceDocument: async (_parent: any, args: { deviceId: number; path: string; originalFilename?: string; label?: string }, context: Context) => {
+            requireAuth(context);
+            return (context.prisma as any).document.create({
+                data: {
+                    deviceId: args.deviceId,
+                    path: args.path,
+                    originalFilename: args.originalFilename ?? null,
+                    label: args.label ?? null,
+                },
+            });
+        },
+
+        removeDeviceDocument: async (_parent: any, args: { id: number }, context: Context) => {
+            requireAuth(context);
+            const doc = await (context.prisma as any).document.findUnique({ where: { id: args.id } });
+            if (doc?.path) {
+                const diskPath = path.join('/app/uploads', doc.path.replace('/uploads/', ''));
+                try { if (fs.existsSync(diskPath)) fs.unlinkSync(diskPath); } catch { /* best-effort */ }
+            }
+            await (context.prisma as any).document.delete({ where: { id: args.id } });
             return true;
         },
 

@@ -71,6 +71,9 @@ model Device {
   downloadUrl         String?
   localPath           String?
   hasOriginalManuals  Boolean   @default(false)
+  language            String?
+  edition             String?
+  hasOriginalMedia    Boolean   @default(false)
 
   // Historical / descriptive
   historicalNotes     String?   @db.Text
@@ -91,6 +94,7 @@ model Device {
   pageViews           DevicePageView[]
   accessories         DeviceAccessory[]
   links               DeviceLink[]
+  documents           Document[]
   storageEntries      DeviceStorage[]
   osEntries           DeviceOS[]
   showcaseDevices     ShowcaseDevice[]
@@ -193,6 +197,17 @@ model WishlistItem {
   pramBatteryExpiryDate DateTime?
   category             Category? @relation(fields: [categoryId], references: [id])
   categoryId           Int?
+}
+
+model Document {
+  id          Int      @id @default(autoincrement())
+  deviceId    Int
+  device      Device   @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+
+  path              String
+  originalFilename  String?
+  label             String?
+  uploadedAt        DateTime @default(now())
 }
 
 model Image {

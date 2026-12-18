@@ -67,6 +67,10 @@ const GET_DEVICE = gql`
       downloadUrl
       localPath
       hasOriginalManuals
+      language
+      edition
+      hasOriginalMedia
+      documents { id path originalFilename label }
       storageEntries { id value sortOrder }
       osEntries { id value sortOrder }
       category {
@@ -1522,14 +1526,17 @@ export default function DeviceDetailNew() {
           )}
 
           {/* Software Information */}
-          {(device.platform || device.licenceKey || device.downloadUrl || device.localPath || device.requiresDongle) && (
+          {(device.platform || device.licenceKey || device.downloadUrl || device.localPath || device.requiresDongle || device.language || device.edition) && (
             <section className="bg-[var(--card)] rounded-xl p-8 shadow-sm">
               <h2 className="text-on-surface font-bold text-sm uppercase tracking-widest mb-6">Software Information</h2>
               <div className="grid grid-cols-2 gap-x-8 gap-y-4">
                 {device.platform && <SpecField label="Platform" value={device.platform} />}
                 {device.licenceKey && <SpecField label="Licence Key" value={device.licenceKey} />}
+                {device.language && <SpecField label="Language" value={device.language} />}
+                {device.edition && <SpecField label="Edition" value={device.edition} />}
                 {device.requiresDongle != null && <SpecField label="Requires Dongle" value={device.requiresDongle ? t.common.yes : t.common.no} />}
                 {device.hasOriginalManuals != null && <SpecField label="Original Manuals" value={device.hasOriginalManuals ? t.common.yes : t.common.no} />}
+                {device.hasOriginalMedia != null && <SpecField label="Original Media" value={device.hasOriginalMedia ? t.common.yes : t.common.no} />}
                 {device.downloadUrl && (
                   <div className="flex flex-col">
                     <span className="text-outline text-[10px] uppercase tracking-tighter mb-1">Download</span>
@@ -1540,6 +1547,34 @@ export default function DeviceDetailNew() {
                 )}
                 {device.localPath && <SpecField label="Local Path" value={device.localPath} />}
               </div>
+            </section>
+          )}
+
+          {/* Manuals & Documents */}
+          {((device.documents ?? []).length > 0 || isAuthenticated) && (
+            <section className="bg-[var(--card)] rounded-xl p-8 shadow-sm">
+              <h2 className="text-on-surface font-bold text-sm uppercase tracking-widest mb-6">Manuals &amp; Documents</h2>
+              {(device.documents ?? []).length === 0 ? (
+                <p className="text-sm text-on-surface-variant">No manuals attached yet.</p>
+              ) : (
+                <div className="space-y-2">
+                  {(device.documents ?? []).map((doc: any) => (
+                    <a
+                      key={doc.id}
+                      href={`${API_BASE_URL}${doc.path}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center gap-2 p-3 bg-surface-container-low rounded-xl hover:bg-surface-container transition-colors group"
+                    >
+                      <Icon name="description" className="w-4 h-4 text-primary flex-shrink-0" />
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-on-surface group-hover:text-primary transition-colors truncate">{doc.label || doc.originalFilename || 'Manual'}</p>
+                        {doc.originalFilename && <p className="text-[10px] text-outline truncate">{doc.originalFilename}</p>}
+                      </div>
+                    </a>
+                  ))}
+                </div>
+              )}
             </section>
           )}
 

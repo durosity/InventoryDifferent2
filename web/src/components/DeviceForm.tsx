@@ -70,6 +70,23 @@ const REMOVE_DEVICE_LINK = gql`
   }
 `;
 
+const ADD_DEVICE_DOCUMENT = gql`
+  mutation AddDeviceDocument($deviceId: Int!, $path: String!, $originalFilename: String, $label: String) {
+    addDeviceDocument(deviceId: $deviceId, path: $path, originalFilename: $originalFilename, label: $label) {
+      id
+      path
+      originalFilename
+      label
+    }
+  }
+`;
+
+const REMOVE_DEVICE_DOCUMENT = gql`
+  mutation RemoveDeviceDocument($id: Int!) {
+    removeDeviceDocument(id: $id)
+  }
+`;
+
 const ADD_DEVICE_STORAGE = gql`
   mutation AddDeviceStorageEntry($deviceId: Int!, $value: String!) {
     addDeviceStorageEntry(deviceId: $deviceId, value: $value) {
@@ -230,8 +247,12 @@ const UPDATE_DEVICE = gql`
       downloadUrl
       localPath
       hasOriginalManuals
+      language
+      edition
+      hasOriginalMedia
       storageEntries { id value sortOrder }
       osEntries { id value sortOrder }
+      documents { id path originalFilename label }
       category {
         id
         name
@@ -363,8 +384,12 @@ interface DeviceData {
     downloadUrl?: string;
     localPath?: string;
     hasOriginalManuals?: boolean;
+    language?: string;
+    edition?: string;
+    hasOriginalMedia?: boolean;
     accessories?: DeviceAccessory[];
     links?: DeviceLink[];
+    documents?: { id: number; path: string; originalFilename?: string; label?: string }[];
     storageEntries?: { id: number; value: string; sortOrder: number }[];
     osEntries?: { id: number; value: string; sortOrder: number }[];
     category: {
@@ -457,6 +482,8 @@ export function DeviceForm({ device, mode, prefill }: DeviceFormProps) {
     const [removeDeviceAccessory] = useMutation(REMOVE_DEVICE_ACCESSORY);
     const [addDeviceLink] = useMutation(ADD_DEVICE_LINK);
     const [removeDeviceLink] = useMutation(REMOVE_DEVICE_LINK);
+    const [addDeviceDocument] = useMutation(ADD_DEVICE_DOCUMENT);
+    const [removeDeviceDocument] = useMutation(REMOVE_DEVICE_DOCUMENT);
     const [addDeviceStorage] = useMutation(ADD_DEVICE_STORAGE);
     const [removeDeviceStorage] = useMutation(REMOVE_DEVICE_STORAGE);
     const [addDeviceOS] = useMutation(ADD_DEVICE_OS);
@@ -515,6 +542,9 @@ export function DeviceForm({ device, mode, prefill }: DeviceFormProps) {
         downloadUrl: "",
         localPath: "",
         hasOriginalManuals: false,
+        language: "",
+        edition: "",
+        hasOriginalMedia: false,
     });
 
     const [customFieldFormValues, setCustomFieldFormValues] = useState<Record<number, string>>({});
@@ -540,6 +570,13 @@ export function DeviceForm({ device, mode, prefill }: DeviceFormProps) {
     );
     const [newLinkLabel, setNewLinkLabel] = useState("");
     const [newLinkUrl, setNewLinkUrl] = useState("");
+
+    // Documents (manuals) state
+    const [documents, setDocuments] = useState<Array<{ id?: number; path: string; originalFilename?: string; label?: string }>>(
+        device?.documents?.map(d => ({ id: d.id, path: d.path, originalFilename: d.originalFilename, label: d.label })) ?? []
+    );
+    const [newDocumentLabel, setNewDocumentLabel] = useState("");
+    const [uploadingDocument, setUploadingDocument] = useState(false);
 
     // Storage entries state
     const [storageEntries, setStorageEntries] = useState<Array<{id?: number, value: string}>>(
@@ -610,10 +647,14 @@ export function DeviceForm({ device, mode, prefill }: DeviceFormProps) {
                 downloadUrl: device.downloadUrl || "",
                 localPath: device.localPath || "",
                 hasOriginalManuals: device.hasOriginalManuals || false,
+                language: device.language || "",
+                edition: device.edition || "",
+                hasOriginalMedia: device.hasOriginalMedia || false,
             });
 
             setAccessories(device.accessories?.map(a => ({ id: a.id, name: a.name })) ?? []);
             setLinks(device.links?.map(l => ({ id: l.id, label: l.label, url: l.url })) ?? []);
+            setDocuments(device.documents?.map(d => ({ id: d.id, path: d.path, originalFilename: d.originalFilename, label: d.label })) ?? []);
             setStorageEntries(device.storageEntries?.map(s => ({ id: s.id, value: s.value })) ?? []);
             setOsEntries(device.osEntries?.map(o => ({ id: o.id, value: o.value })) ?? []);
 
@@ -889,6 +930,9 @@ export function DeviceForm({ device, mode, prefill }: DeviceFormProps) {
             if (formData.downloadUrl) input.downloadUrl = formData.downloadUrl;
             if (formData.localPath) input.localPath = formData.localPath;
             input.hasOriginalManuals = formData.hasOriginalManuals;
+            if (formData.language) input.language = formData.language;
+            if (formData.edition) input.edition = formData.edition;
+            input.hasOriginalMedia = formData.hasOriginalMedia;
         }
 
         try {
@@ -1030,6 +1074,44 @@ export function DeviceForm({ device, mode, prefill }: DeviceFormProps) {
             await removeDeviceLink({ variables: { id: link.id } });
         }
         setLinks(prev => prev.filter((_, i) => i !== index));
+    };
+
+    const handleUploadDocument = async (file: File) => {
+        if (mode !== 'edit' || !device?.id) {
+            // In create mode we don't have a deviceId yet — documents are attached after creation isn't
+            // wired up (unlike links/accessories), so require edit mode for now.
+            return;
+        }
+        setUploadingDocument(true);
+        try {
+            const token = typeof window !== 'undefined' ? localStorage.getItem('inv_access_token') : null;
+            const authHeaders: HeadersInit = token ? { Authorization: `Bearer ${token}` } : {};
+            const fd = new FormData();
+            fd.append('document', file);
+            const uploadRes = await fetch(`${API_BASE_URL}/upload/document?deviceId=${device.id}`, {
+                method: 'POST',
+                headers: authHeaders,
+                body: fd,
+            });
+            if (!uploadRes.ok) throw new Error('Upload failed');
+            const { path: uploadedPath, originalFilename } = await uploadRes.json();
+            const label = newDocumentLabel.trim() || originalFilename || 'Manual';
+            const res = await addDeviceDocument({ variables: { deviceId: device.id, path: uploadedPath, originalFilename, label } });
+            setDocuments(prev => [...prev, { id: res.data.addDeviceDocument.id, path: uploadedPath, originalFilename, label }]);
+            setNewDocumentLabel("");
+        } catch (err) {
+            console.error('Error uploading document:', err);
+        } finally {
+            setUploadingDocument(false);
+        }
+    };
+
+    const handleRemoveDocument = async (index: number) => {
+        const doc = documents[index];
+        if (mode === 'edit' && doc.id) {
+            await removeDeviceDocument({ variables: { id: doc.id } });
+        }
+        setDocuments(prev => prev.filter((_, i) => i !== index));
     };
 
     const handleAddStorage = async (value: string) => {
@@ -1804,6 +1886,28 @@ export function DeviceForm({ device, mode, prefill }: DeviceFormProps) {
                             />
                         </FormField>
 
+                        <FormField label="Language">
+                            <input
+                                type="text"
+                                name="language"
+                                value={formData.language}
+                                onChange={handleChange}
+                                className={inputClass}
+                                placeholder="e.g. English, French"
+                            />
+                        </FormField>
+
+                        <FormField label="Edition">
+                            <input
+                                type="text"
+                                name="edition"
+                                value={formData.edition}
+                                onChange={handleChange}
+                                className={inputClass}
+                                placeholder="e.g. Special Edition, Collector's Edition"
+                            />
+                        </FormField>
+
                         <div className="md:col-span-2 flex flex-wrap gap-6">
                             <label className="flex items-center gap-2 cursor-pointer">
                                 <input
@@ -1825,6 +1929,17 @@ export function DeviceForm({ device, mode, prefill }: DeviceFormProps) {
                                     className="w-4 h-4 rounded border-[var(--border)] text-[var(--apple-blue)] focus:ring-[var(--apple-blue)]"
                                 />
                                 <span className="text-sm text-[var(--foreground)]">Has Original Manuals</span>
+                            </label>
+
+                            <label className="flex items-center gap-2 cursor-pointer">
+                                <input
+                                    type="checkbox"
+                                    name="hasOriginalMedia"
+                                    checked={formData.hasOriginalMedia}
+                                    onChange={handleChange}
+                                    className="w-4 h-4 rounded border-[var(--border)] text-[var(--apple-blue)] focus:ring-[var(--apple-blue)]"
+                                />
+                                <span className="text-sm text-[var(--foreground)]">Original Media</span>
                             </label>
                         </div>
                     </div>
@@ -1927,6 +2042,45 @@ export function DeviceForm({ device, mode, prefill }: DeviceFormProps) {
                         {t.common.add}
                     </button>
                 </div>
+            </div>
+
+            <SectionHeader>Manuals &amp; Documents</SectionHeader>
+            <div>
+                {documents.length > 0 && (
+                    <div className="space-y-2 mb-3">
+                        {documents.map((doc, i) => (
+                            <div key={i} className="flex items-center gap-2 p-2 rounded border border-[var(--border)] bg-[var(--card)]">
+                                <span className="text-xs font-medium text-[var(--foreground)] min-w-0 flex-shrink-0">{doc.label || doc.originalFilename || 'Manual'}</span>
+                                <a href={`${API_BASE_URL}${doc.path}`} target="_blank" rel="noopener noreferrer" className="text-xs text-[var(--apple-blue)] hover:underline truncate flex-1 min-w-0">
+                                    {doc.originalFilename || 'View PDF'}
+                                </a>
+                                <button type="button" onClick={() => handleRemoveDocument(i)} className="text-[var(--muted-foreground)] hover:text-[var(--apple-red)] flex-shrink-0">×</button>
+                            </div>
+                        ))}
+                    </div>
+                )}
+                {mode === 'edit' ? (
+                    <div className="flex flex-wrap gap-2">
+                        <input
+                            type="text"
+                            value={newDocumentLabel}
+                            onChange={e => setNewDocumentLabel(e.target.value)}
+                            className={`${inputClass} flex-1`}
+                            style={{ minWidth: '120px' }}
+                            placeholder="Label (e.g. User Manual)"
+                        />
+                        <input
+                            type="file"
+                            accept="application/pdf"
+                            disabled={uploadingDocument}
+                            onChange={(e) => { const f = e.target.files?.[0]; if (f) handleUploadDocument(f); e.target.value = ''; }}
+                            className="text-sm text-[var(--foreground)]"
+                        />
+                        {uploadingDocument && <span className="text-xs text-[var(--muted-foreground)]">Uploading…</span>}
+                    </div>
+                ) : (
+                    <p className="text-xs text-[var(--muted-foreground)]">Save the device first, then come back to attach PDF manuals.</p>
+                )}
             </div>
 
             <SectionHeader>{t.form.additionalInformation}</SectionHeader>

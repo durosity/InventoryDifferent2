@@ -360,6 +360,9 @@ export function SoftwareForm({ software, mode }: SoftwareFormProps) {
     downloadUrl: "",
     localPath: "",
     hasOriginalManuals: false,
+    language: "",
+    edition: "",
+    hasOriginalMedia: false,
     info: "",
     historicalNotes: "",
     isFavorite: false,
@@ -446,6 +449,9 @@ export function SoftwareForm({ software, mode }: SoftwareFormProps) {
         downloadUrl: software.downloadUrl || "",
         localPath: software.localPath || "",
         hasOriginalManuals: software.hasOriginalManuals || false,
+        language: (software as any).language || "",
+        edition: (software as any).edition || "",
+        hasOriginalMedia: (software as any).hasOriginalMedia || false,
         info: software.info || "",
         historicalNotes: software.historicalNotes || "",
         isFavorite: software.isFavorite || false,
@@ -625,6 +631,9 @@ export function SoftwareForm({ software, mode }: SoftwareFormProps) {
     if (formData.licenceKey) input.licenceKey = formData.licenceKey;
     if (formData.downloadUrl) input.downloadUrl = formData.downloadUrl;
     if (formData.localPath) input.localPath = formData.localPath;
+    if (formData.language) input.language = formData.language;
+    if (formData.edition) input.edition = formData.edition;
+    input.hasOriginalMedia = formData.hasOriginalMedia;
     if (formData.info) input.info = formData.info;
     if (formData.historicalNotes) input.historicalNotes = formData.historicalNotes;
     if (formData.externalUrl) input.externalUrl = formData.externalUrl;
@@ -878,6 +887,14 @@ export function SoftwareForm({ software, mode }: SoftwareFormProps) {
         <FormField label="Local Path">
           <input type="text" name="localPath" value={formData.localPath} onChange={handleChange} className={inputClass} placeholder="/Volumes/Archive/Software/..." />
         </FormField>
+
+        <FormField label="Language">
+          <input type="text" name="language" value={formData.language} onChange={handleChange} className={inputClass} placeholder="e.g. English, French" />
+        </FormField>
+
+        <FormField label="Edition">
+          <input type="text" name="edition" value={formData.edition} onChange={handleChange} className={inputClass} placeholder="e.g. Special Edition" />
+        </FormField>
       </div>
 
       <SectionHeader>Status and Condition</SectionHeader>
@@ -933,6 +950,11 @@ export function SoftwareForm({ software, mode }: SoftwareFormProps) {
           <label className="flex items-center gap-2 cursor-pointer">
             <input type="checkbox" name="hasOriginalManuals" checked={formData.hasOriginalManuals} onChange={handleChange} className="w-4 h-4 rounded border-[var(--border)] text-[var(--apple-blue)] focus:ring-[var(--apple-blue)]" />
             <span className="text-sm text-[var(--foreground)]">Has Original Manuals</span>
+          </label>
+
+          <label className="flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" name="hasOriginalMedia" checked={formData.hasOriginalMedia} onChange={handleChange} className="w-4 h-4 rounded border-[var(--border)] text-[var(--apple-blue)] focus:ring-[var(--apple-blue)]" />
+            <span className="text-sm text-[var(--foreground)]">Original Media</span>
           </label>
         </div>
       </div>
